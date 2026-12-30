@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12352f">
+<title>Pod Imposter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    background: #12352f;
+    color: #f3ead7;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    min-height: 100vh; min-height: 100dvh;
+    max-width: 440px; margin: 0 auto;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  [hidden] { display: none !important; }
+  .middle { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; text-align: center; }
+  h1 { font: 700 clamp(2.4rem, 12vw, 3.4rem)/1.05 Georgia, "Times New Roman", serif; text-wrap: balance; }
+  p { font-size: 1.1rem; line-height: 1.5; color: #c3d2c6; text-wrap: balance; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+  .primary {
+    width: 100%; min-height: 60px; border-radius: 14px;
+    background: #e0ad4b; color: #23190a; font-size: 1.15rem; font-weight: 700;
+  }
+  .primary:disabled { background: #24483f; color: #9db3a6; cursor: default; }
+  .top { display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-weight: 600; }
+  .quiet { background: none; color: #c3d2c6; min-height: 44px; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px; }
+
+  #setup { display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; font-size: 1.2rem; font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper input {
+    width: 68px; height: 46px; border: 2px solid #4b7469; border-radius: 14px; background: none; color: inherit;
+    text-align: center; font: inherit; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    -webkit-user-select: text; user-select: text;
+  }
+  .stepper input:focus { outline: none; border-color: #e0ad4b; }
+  .stepper button { width: 52px; height: 46px; border-radius: 14px; background: #24584d; font-size: 1.6rem; line-height: 1; }
+  .stepper button:disabled { background: #18413a; color: #5f8075; cursor: default; }
+  fieldset { border: 0; padding: 0; min-width: 0; }
+  legend { font-size: 1.2rem; font-weight: 600; padding: 0; margin-bottom: 12px; }
+  #roles { display: flex; flex-wrap: wrap; gap: 10px; }
+  #roles button { min-height: 44px; padding: 0 16px; border-radius: 24px; border: 2px solid #4b7469; background: none; color: #c3d2c6; font-weight: 600; }
+  #roles button[aria-pressed="true"] { background: #f3ead7; border-color: #f3ead7; color: #23190a; }
+  #roles button:disabled { cursor: default; }
+  #note { font-size: 1rem; min-height: 3em; margin-top: 8px; text-wrap: pretty; }
+
+  #card {
+    flex: 1; width: 100%; min-height: 300px; padding: 24px; border-radius: 22px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px;
+    background: #8c2f39; border: 3px solid #e0ad4b;
+    touch-action: none;
+  }
+  #card.open { background: #f3ead7; color: #23190a; }
+  #card.open { justify-content: flex-start; gap: 8px; padding: 16px; }
+  #card.open #icon { font-size: 2.2rem; }
+  #card.open #label { font-size: 2.2rem; margin-bottom: clamp(14px, 3.5vh, 36px); }
+  #card.open #code { margin-top: clamp(14px, 3.5vh, 36px); }
+  #card.open #hint { margin-top: auto; }
+  #card span:empty { display: none; }
+  #card * { pointer-events: none; }
+  #icon { font-size: 5rem; line-height: 1; }
+  #label { font: 700 clamp(2rem, 11vw, 3.2rem)/1.1 Georgia, "Times New Roman", serif; }
+  #activity { font-size: 1.6rem; font-weight: 700; }
+  #detail { font-size: 1.15rem; line-height: 1.35; white-space: pre-line; text-wrap: pretty; }
+  #code { font-size: 1.15rem; font-weight: 700; }
+  #pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+  #pick button { min-height: 52px; padding: 4px 8px; overflow-wrap: anywhere; border-radius: 14px; background: #24584d; font-weight: 600; }
+  #choices { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  #choices button { min-height: 60px; border-radius: 14px; background: #24584d; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #choices button:disabled { background: #18413a; color: #5f8075; cursor: default; }
+  h1 { overflow-wrap: anywhere; }
+  #text:empty { display: none; }
+  summary { font-size: 1.2rem; font-weight: 600; min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+  summary::after { content: "Add"; font-size: 1rem; color: #c3d2c6; text-decoration: underline; text-underline-offset: 4px; }
+  details[open] summary::after { content: "Hide"; }
+  #names { display: grid; gap: 8px; margin-top: 8px; }
+  #names input {
+    width: 100%; height: 48px; padding: 0 14px; border: 2px solid #4b7469; border-radius: 14px; background: none; color: inherit;
+    font: inherit; font-size: 1.1rem; -webkit-user-select: text; user-select: text;
+  }
+  #names input::placeholder { color: #9db3a6; }
+  #names input:focus { outline: none; border-color: #e0ad4b; }
+  #meet { width: 100%; min-height: 76px; border-radius: 14px; background: #c8323f; color: #fff; font-size: 1.4rem; font-weight: 700; }
+  body.meeting { background: #7a1f2b; }
+  body.meeting p { color: #f3ead7; }
+  #clock { font-size: 6rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #winners { display: grid; gap: 12px; }
+  #winners button { min-height: 72px; border-radius: 14px; background: #24584d; font-size: 1.3rem; font-weight: 700; }
+  #winners #killers-won { background: #c8323f; color: #fff; }
+  #results { list-style: none; padding: 0; display: grid; gap: 10px; }
+  #results li { padding: 12px 16px; border-radius: 14px; background: #1c4a41; line-height: 1.4; overflow-wrap: anywhere; }
+  #results li.killer { background: #c8323f; color: #fff; }
+  #results strong { font-size: 1.2rem; }
+  #results span { display: block; }
+  .list { white-space: pre-line; text-align: left; text-wrap: pretty; }
+  #hint { font-size: 1.05rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top" id="top" hidden>
+    <span id="progress"></span>
+    <button class="quiet" id="restart">Start over</button>
+  </div>
+
+  <section class="middle" id="message">
+    <h1 id="title"></h1>
+    <div id="clock" role="timer" hidden></div>
+    <p id="text"></p>
+    <p id="wrong" hidden></p>
+  </section>
+
+  <section id="pick" hidden></section>
+  <section id="choices" hidden></section>
+
+  <section id="setup" hidden>
+    <div class="row">
+      <span>Players</span>
+      <div class="stepper">
+        <button id="players-less" aria-label="Fewer players">−</button>
+        <input id="players" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of players">
+        <button id="players-more" aria-label="More players">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span>Killers</span>
+      <div class="stepper">
+        <button id="killers-less" aria-label="Fewer killers">−</button>
+        <input id="killers" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Number of killers">
+        <button id="killers-more" aria-label="More killers">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <span>Minutes</span>
+      <div class="stepper">
+        <button id="minutes-less" aria-label="Fewer minutes">−</button>
+        <input id="minutes" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Minutes to catch the killer">
+        <button id="minutes-more" aria-label="More minutes">+</button>
+      </div>
+    </div>
+    <details>
+      <summary>Player names</summary>
+      <div id="names"></div>
+    </details>
+    <fieldset>
+      <legend>Roles</legend>
+      <div id="roles"></div>
+      <p id="note" aria-live="polite"></p>
+    </fieldset>
+  </section>
+
+  <section id="winners" hidden>
+    <button id="killers-won"></button>
+    <button id="others-won">Everyone else</button>
+  </section>
+
+  <ul id="results" hidden></ul>
+
+  <button id="card" hidden>
+    <span id="icon"></span>
+    <span id="label"></span>
+    <span id="activity"></span>
+    <span id="detail"></span>
+    <span id="code"></span>
+    <span id="hint"></span>
+  </button>
+
+  <button id="meet" hidden>Call a meeting!</button>
+  <button class="primary" id="next"></button>
+  <button class="quiet" id="more" hidden>Add 30 seconds</button>
+  <button class="quiet" id="end" hidden>End game</button>
+  <button class="quiet" id="again" hidden>See my role again</button>
+  <button class="quiet" id="ask" hidden>Host's questions</button>
+  <button class="quiet" id="change" hidden>Change setup</button>
+</main>
+
+<script>
+// Each player gets one random activity from their role's list.
+//   killer: only dealt to the number of killers chosen at setup. The Host has none, so is never a killer.
+//   penalty: never dealt to the same player two rounds in a row.
+//   needs:  only dealt when that role is in the round.
+const KILLER = { title: "Killer", killer: true };
+const TRAITOR = { title: "Traitor", text: "Act bad." };
+const INSECURE = { title: "Insecure", text: "You cannot vote.", penalty: true };
+const POISONED = { title: "Poisoned", text: "You cannot talk.", penalty: true };
+const DOUBLE_VOTE = { text: "Your vote counts as 2." };
+const HOST_QUESTIONS = "• Did you use your role this round?\n• Did you target another player this round?\n• Do you know who it is?";
+
+const ROLES = [
+  { name: "Host", icon: "🥂", required: true, activities: [
+    { text: "Act scared and paranoid, even if it makes you sus." },
+    { text: `Choose one person and ask them one of these. They must answer truthfully.\n${HOST_QUESTIONS}` },
+    POISONED,
+    DOUBLE_VOTE,
+    { text: "Do not let the Heir out of your sight.", needs: "Heir" },
+  ] },
+  { name: "Butler", icon: "🤵", activities: [
+    TRAITOR,
+    KILLER,
+    INSECURE,
+    { title: "Protection", text: "Choose one person at the beginning of the round. The killer cannot kill them." },
+    { text: "If you find the body, you may ask any person a yes or no question. You can share that question in the meeting." },
+  ] },
+  { name: "Gardener", icon: "🌿", activities: [
+    INSECURE,
+    TRAITOR,
+    { text: "You can only be outside." },
+    KILLER,
+    { text: "Help whoever is outside. Ask, “How can I help you?” You need to do this once." },
+  ] },
+  { name: "Heir", icon: "👑", activities: [
+    { text: "You can cancel the vote after it is made. That ends the meeting." },
+    DOUBLE_VOTE,
+    { ...KILLER, text: "You need to kill the Host first." },
+    { text: "One person must serve you. Choose them at the beginning, and choose wisely. You cannot choose the Host." },
+    POISONED,
+  ] },
+  { name: "Chef", icon: "🍳", activities: [
+    KILLER,
+    { text: "Do not leave the kitchen or dining room, except when the Heir chooses you to serve them." },
+    INSECURE,
+    { text: "Ask people how you can help them, then help them." },
+    TRAITOR,
+  ] },
+];
+const MIN_PLAYERS = 3;
+const DEFAULT_PLAYERS = 5;
+const KEY = "podimposter-v5";
+const $ = id => document.getElementById(id);
+
+// screen: start | pass | reveal | done | questions, plus pick > code > again to look a role up later
+//         meeting > vote (the round clock is paused), and winner > drumroll > results (or timeup > results)
+// deal: one { role, activity, code, choices } per player (indexes into ROLES and its activities), in passing order.
+// Saved so an accidental refresh doesn't force a re-deal.
+let state = Object.assign({
+  players: DEFAULT_PLAYERS, killers: 1, roles: ROLES.map(() => true),
+  screen: "start", deal: [], player: 0, seen: false, viewing: 0, names: [], meetingEnds: 0, last: {},
+  minutes: 10,    // time to catch the killer; 0 is no limit
+  roundEnds: 0,   // when the round clock runs out; 0 until the round starts
+  roundLeft: 0,   // time left while a meeting pauses the clock
+  killersWon: false,
+}, load());
+// A refresh must never reopen an unlocked card.
+if (["pick", "code", "again"].includes(state.screen)) state.screen = "done";
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
+}
+
+function update(changes) {
+  Object.assign(state, changes);
+  save();
+  render();
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+
+const nameOf = i => (state.names[i] || "").trim() || `Player ${i + 1}`;
+
+function randomBelow(n) {
+  const limit = Math.floor(2 ** 32 / n) * n;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf); while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomBelow(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const optionalOn = () => ROLES.map((_, i) => i).filter(i => state.roles[i] && !ROLES[i].required);
+
+// Exactly one of each required role (the Host). Everyone else gets an
+// independent random pick from the switched-on roles, so any role can repeat or be missing.
+function makeDeal() {
+  const roles = ROLES.map((_, i) => i).filter(i => ROLES[i].required);
+  const on = optionalOn();
+  while (roles.length < state.players) roles.push(on[randomBelow(on.length)]);
+  const seats = shuffle(roles);
+  const canKill = seats.map((_, seat) => seat).filter(seat => ROLES[seats[seat]].activities.some(a => a.killer));
+  // Last round's killers go to the back of the queue, so they only repeat if there aren't enough others.
+  const last = seats.map((_, seat) => state.last[nameOf(seat)] || {});
+  const queue = shuffle(canKill).sort((a, b) => !!last[a].killer - !!last[b].killer);
+  const killers = new Set(queue.slice(0, state.killers));
+  const inRound = new Set(seats.map(role => ROLES[role].name));
+  return seats.map((role, seat) => {
+    const { activities } = ROLES[role];
+    const options = activities.map((_, i) => i).filter(i =>
+      !!activities[i].killer === killers.has(seat) && !(activities[i].penalty && last[seat].penalty) && (!activities[i].needs || inRound.has(activities[i].needs)));
+    // The 10 choices are fixed for the round: fresh decoys on each look would give the real code away.
+    const choices = shuffle(Array.from({ length: 90 }, (_, i) => i + 10)).slice(0, 10);
+    return { role, activity: options[randomBelow(options.length)], code: choices[randomBelow(10)], choices };
+  });
+}
+
+// What each player had, by name, so it still lines up if the seating order changes.
+function roundHistory() {
+  return Object.fromEntries(state.deal.map(({ role, activity }, seat) => {
+    const { killer, penalty } = ROLES[role].activities[activity];
+    return [nameOf(seat), { killer: !!killer, penalty: !!penalty }];
+  }));
+}
+
+function newRound() {
+  if (!optionalOn().length) return;
+  update({ screen: "pass", deal: makeDeal(), player: 0, seen: false, roundEnds: 0, roundLeft: 0 });
+}
+
+function setPlayers(value) {
+  const players = Math.max(MIN_PLAYERS, value || state.players);
+  update({ players, killers: Math.min(state.killers, players - 1) });
+}
+
+function setKillers(value) {
+  update({ killers: Math.min(state.players - 1, Math.max(1, value || state.killers)) });
+}
+
+function setMinutes(value) {
+  update({ minutes: Number.isNaN(value) ? state.minutes : Math.max(0, value) });
+}
+
+function renderSetup() {
+  const { players, killers, roles, minutes } = state;
+  $("minutes").value = minutes || "Off";
+  $("minutes-less").disabled = minutes <= 0;
+  $("players").value = players;
+  $("killers").value = killers;
+  $("players-less").disabled = players <= MIN_PLAYERS;
+  $("killers-less").disabled = killers <= 1;
+  $("killers-more").disabled = killers >= players - 1;
+  const names = $("names");
+  while (names.children.length > players) names.lastChild.remove();
+  while (names.children.length < players) {
+    const i = names.children.length;
+    const input = document.createElement("input");
+    input.placeholder = `Player ${i + 1}`;
+    input.setAttribute("aria-label", `Name of player ${i + 1}`);
+    input.maxLength = 14;
+    input.autocomplete = "off";
+    input.value = state.names[i] || "";
+    input.addEventListener("input", () => { state.names[i] = input.value; save(); });
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") (names.children[i + 1] || input)[names.children[i + 1] ? "focus" : "blur"]();
+    });
+    names.append(input);
+  }
+  roleButtons.forEach((b, i) => b.setAttribute("aria-pressed", roles[i]));
+  const on = optionalOn();
+  $("note").textContent =
+    !on.length ? "Turn on at least one role besides the Host."
+    : on.length === 1 ? `One Host. Everyone else gets ${ROLES[on[0]].name}.`
+    : "One Host. Everyone else gets a random role, so some may repeat or not appear.";
+  $("next").disabled = !on.length;
+}
+
+// A wrong code locks that player's codes. The end time is saved, so leaving the screen or refreshing doesn't skip it.
+const LOCK_MS = 30000;
+let lockTimer;
+function showLock() {
+  const left = Math.min(LOCK_MS, (state.deal[state.viewing].lockedUntil || 0) - Date.now());
+  const locked = left > 0;
+  for (const b of $("choices").children) b.disabled = locked;
+  $("wrong").hidden = !locked;
+  $("wrong").textContent = `Wrong code. Locked for ${Math.ceil(left / 1000)} seconds.`;
+  if (locked) lockTimer = setTimeout(showLock, left % 1000 || 1000);
+}
+
+const MEETING_MS = 90000;
+let meetingTimer, roundTimer, drumTimer, lastTick, audio, wakeLock, waking = false;
+
+function sound(notes) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    for (const [freq, at, length] of notes) {
+      const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + at;
+      osc.type = "square";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.25, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + length);
+    }
+  } catch {}
+}
+const ALARM = Array.from({ length: 10 }, (_, i) => [i % 2 ? 620 : 930, i * 0.25, 0.25]);
+const TICK = [[1200, 0, 0.08]];
+const VOTE = [[523, 0, 0.2], [659, 0.2, 0.2], [784, 0.4, 0.7]];
+
+const START = [[523, 0, 0.15], [784, 0.15, 0.4]];
+const TIME_UP = [[392, 0, 0.4], [330, 0.4, 0.4], [262, 0.8, 1.2]];
+const DRUMROLL_MS = 3000;
+const DRUMROLL = Array.from({ length: 50 }, (_, i) => [i % 2 ? 95 : 110, i * 0.06, 0.06]);
+const FANFARE = [[523, 0, 0.15], [523, 0.15, 0.15], [523, 0.3, 0.15], [784, 0.45, 0.9]];
+
+const buzz = pattern => { if (navigator.vibrate) navigator.vibrate(pattern); };
+const clockText = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+const killerWord = () => state.killers > 1 ? "killers" : "killer";
+
+// The clock runs on the last screen and anything opened from it, but not during meetings.
+const roundRunning = () => state.roundEnds > 0 && ["done", "pick", "code", "again", "questions"].includes(state.screen);
+
+// Keeps the phone from going to sleep while a clock is running. Not every browser has this.
+const wantAwake = () => roundRunning() || ["meeting", "vote", "winner", "drumroll"].includes(state.screen);
+async function syncAwake() {
+  if (wantAwake() && !wakeLock && !waking && !document.hidden) {
+    waking = true;
+    try {
+      const lock = await navigator.wakeLock.request("screen");
+      lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+      wakeLock = lock;
+    } catch {}
+    waking = false;
+  }
+  if (!wantAwake() && wakeLock) {
+    wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
+}
+
+function startRound() {
+  sound(START);
+  update({ roundEnds: Date.now() + state.minutes * 60000 });
+}
+
+function tickRound() {
+  if (!roundRunning()) return;
+  const left = state.roundEnds - Date.now();
+  if (left <= 0) {
+    sound(TIME_UP);
+    buzz([600, 200, 600]);
+    return update({ screen: "timeup", killersWon: true });
+  }
+  const seconds = Math.ceil(left / 1000);
+  if (seconds <= 10 && seconds !== lastTick) sound(TICK);
+  lastTick = seconds;
+  if (state.screen === "done") $("clock").textContent = clockText(seconds);
+  roundTimer = setTimeout(tickRound, left % 1000 || 1000);
+}
+
+function startMeeting() {
+  sound(ALARM);
+  buzz([400, 150, 400, 150, 400]);
+  const now = Date.now();
+  update({ screen: "meeting", meetingEnds: now + MEETING_MS, roundLeft: state.roundEnds ? Math.max(1, state.roundEnds - now) : 0 });
+}
+
+function startVote() {
+  sound(VOTE);
+  buzz(600);
+  update({ screen: "vote" });
+}
+
+function backToGame() {
+  update({ screen: "done", roundEnds: state.roundLeft ? Date.now() + state.roundLeft : state.roundEnds, roundLeft: 0 });
+}
+
+function showClock() {
+  const left = state.meetingEnds - Date.now();
+  if (left <= 0) return startVote();
+  const seconds = Math.ceil(left / 1000);
+  const label = clockText(seconds);
+  if (seconds <= 10 && $("clock").textContent !== label) sound(TICK);
+  $("clock").textContent = label;
+  meetingTimer = setTimeout(showClock, left % 1000 || 1000);
+}
+
+// Stops the clock while someone answers "Who won?". Coming from a vote, it is already stopped.
+function endGame() {
+  const running = state.screen === "done" && state.roundEnds;
+  update({ screen: "winner", roundLeft: running ? Math.max(1, state.roundEnds - Date.now()) : state.roundLeft });
+}
+
+function pickWinner(killersWon) {
+  sound(DRUMROLL);
+  update({ screen: "drumroll", killersWon });
+}
+
+function showResults() {
+  sound(FANFARE);
+  update({ screen: "results" });
+}
+
+function renderResults() {
+  const rows = state.deal.map(({ role, activity }, i) => ({ name: nameOf(i), role: ROLES[role], activity: ROLES[role].activities[activity] }));
+  const killers = rows.filter(r => r.activity.killer).map(r => r.name);
+  const names = killers.length > 1 ? `${killers.slice(0, -1).join(", ")} and ${killers[killers.length - 1]}` : killers[0];
+  $("title").textContent = !state.killersWon ? (killers.length > 1 ? "The killers lose!" : "The killer loses!")
+                                             : killers.length > 1 ? "The killers win!" : "The killer wins!";
+  $("text").textContent = killers.length > 1 ? `The killers were ${names}.` : `The killer was ${names}.`;
+  rows.sort((a, b) => !!b.activity.killer - !!a.activity.killer);
+  $("results").replaceChildren(...rows.map(({ name, role, activity }) => {
+    const li = document.createElement("li"), who = document.createElement("strong"), what = document.createElement("span");
+    li.classList.toggle("killer", !!activity.killer);
+    who.textContent = `${role.icon} ${name}, ${role.name}`;
+    what.textContent = activity.title || activity.text.split("\n")[0];
+    li.append(who, what);
+    return li;
+  }));
+}
+
+function render() {
+  const { screen, player, seen, viewing } = state;
+  const timed = state.minutes > 0;
+  const playing = screen === "done" && (!timed || state.roundEnds > 0);
+  const lookup = screen === "code" || screen === "again";
+  const n = (lookup ? viewing : player) + 1;
+  const name = nameOf(n - 1);
+  hideRole();
+  $("top").hidden = !["pass", "reveal", "again"].includes(screen);
+  $("restart").hidden = screen === "again";
+  $("progress").textContent = name === `Player ${n}` ? `Player ${n} of ${state.players}` : `${name}, ${n} of ${state.players}`;
+  $("message").hidden = screen === "reveal" || screen === "again";
+  $("setup").hidden = screen !== "start";
+  $("ask").hidden = $("again").hidden = screen !== "done";
+  $("meet").hidden = !playing;
+  $("change").hidden = screen !== "results" && (screen !== "done" || playing);
+  $("end").hidden = screen !== "vote";
+  $("winners").hidden = screen !== "winner";
+  $("results").hidden = screen !== "results";
+  $("text").classList.toggle("list", screen === "questions");
+  $("card").hidden = screen !== "reveal" && screen !== "again";
+  $("pick").hidden = screen !== "pick";
+  $("choices").hidden = screen !== "code";
+  $("wrong").hidden = true;
+  clearTimeout(lockTimer);
+  clearTimeout(meetingTimer);
+  clearTimeout(roundTimer);
+  clearTimeout(drumTimer);
+  $("more").hidden = screen !== "meeting";
+  $("clock").hidden = screen !== "meeting" && !(playing && timed);
+  document.body.classList.toggle("meeting", ["meeting", "vote", "timeup"].includes(screen));
+  $("next").disabled = screen === "reveal" && !seen;
+
+  if (screen === "start") {
+    $("title").textContent = "Pod Imposter";
+    $("text").textContent = "";
+    $("next").textContent = "Deal roles";
+    renderSetup();
+  } else if (screen === "pass") {
+    $("title").textContent = name;
+    $("text").textContent = n === 1 ? "Take the phone. Make sure nobody else can see the screen."
+                                    : `Hand the phone to ${name}. Everyone else, look away.`;
+    $("next").textContent = `I'm ${name}`;
+  } else if (screen === "reveal") {
+    $("next").textContent = n === state.players ? "Finish" : "Got it, pass the phone";
+  } else if (screen === "meeting") {
+    $("title").textContent = "Meeting!";
+    $("text").textContent = "Everyone come here. Who do you think did it?";
+    $("next").textContent = "Vote now";
+    showClock();
+  } else if (screen === "vote") {
+    $("title").textContent = "Time to vote!";
+    $("text").textContent = "Stop talking. On the count of three, everyone point at who you think it is.";
+    $("next").textContent = "Back to the game";
+  } else if (screen === "pick") {
+    $("title").textContent = "Who are you?";
+    $("text").textContent = "You'll need the 2-digit code from your card.";
+    $("next").textContent = "Cancel";
+    $("pick").replaceChildren(...state.deal.map((_, i) => {
+      const b = document.createElement("button");
+      b.textContent = nameOf(i);
+      b.addEventListener("click", () => update({ screen: "code", viewing: i }));
+      return b;
+    }));
+  } else if (screen === "code") {
+    $("title").textContent = name;
+    $("text").textContent = "Tap your code.";
+    $("next").textContent = "Cancel";
+    const { code, choices } = state.deal[viewing];
+    $("choices").replaceChildren(...choices.map(choice => {
+      const b = document.createElement("button");
+      b.textContent = choice;
+      b.addEventListener("click", () => {
+        if (choice === code) update({ screen: "again" });
+        else {
+          state.deal[viewing].lockedUntil = Date.now() + LOCK_MS;
+          update({});
+        }
+      });
+      return b;
+    }));
+    showLock();
+  } else if (screen === "again") {
+    $("next").textContent = "Cancel";
+  } else if (screen === "questions") {
+    $("title").textContent = "The Host asks you one";
+    $("text").textContent = HOST_QUESTIONS + "\nYou must answer truthfully.";
+    $("next").textContent = "Back";
+  } else if (screen === "timeup") {
+    $("title").textContent = "Time's up!";
+    $("text").textContent = `The ${killerWord()} got away with it. Everyone come here!`;
+    $("next").textContent = `Reveal the ${killerWord()}`;
+  } else if (screen === "winner") {
+    $("title").textContent = "Who won?";
+    $("text").textContent = "Next, everyone's role is revealed.";
+    $("killers-won").textContent = `The ${killerWord()}`;
+    $("next").textContent = "Cancel";
+  } else if (screen === "drumroll") {
+    $("title").textContent = state.killers > 1 ? "And the killers were..." : "And the killer was...";
+    $("text").textContent = "";
+    $("next").textContent = "Skip";
+    drumTimer = setTimeout(showResults, DRUMROLL_MS);
+  } else if (screen === "results") {
+    renderResults();
+    $("next").textContent = "Deal next round";
+  } else if (playing) {
+    $("title").textContent = `Find the ${killerWord()}!`;
+    $("text").textContent = timed ? `If time runs out, the ${killerWord()} will win.` : "";
+    $("next").textContent = "End game";
+  } else {
+    $("title").textContent = "Everyone has a role";
+    $("text").textContent = `Leave the phone where everyone can hear it. You have ${state.minutes} ${state.minutes === 1 ? "minute" : "minutes"} to catch the ${killerWord()}.`;
+    $("next").textContent = "Start the clock";
+  }
+  tickRound();
+  syncAwake();
+}
+
+function showRole() {
+  const again = state.screen === "again";
+  if (state.screen !== "reveal" && !again) return;
+  const dealt = state.deal[again ? state.viewing : state.player];
+  const role = ROLES[dealt.role];
+  const activity = role.activities[dealt.activity];
+  $("card").classList.add("open");
+  $("icon").textContent = role.icon;
+  $("label").textContent = role.name;
+  $("activity").textContent = activity.title || "";
+  $("detail").textContent = activity.text || "";
+  $("code").textContent = `Your code: ${dealt.code}`;
+  $("hint").textContent = again ? "Let go to close" : "Remember your code. Let go to hide";
+}
+
+function hideRole() {
+  const wasOpen = $("card").classList.contains("open");
+  $("card").classList.remove("open");
+  $("icon").textContent = "🤫";
+  $("label").textContent = "Hold here to reveal";
+  $("activity").textContent = "";
+  $("detail").textContent = "";
+  $("code").textContent = "";
+  $("hint").textContent = "Your role hides when you let go";
+  // A looked-up card closes on release, so the next person to pick up the phone can't open it.
+  if (wasOpen && state.screen === "again") update({ screen: "done" });
+  else if (wasOpen && !state.seen) update({ seen: true });
+}
+
+$("next").addEventListener("click", () => {
+  const { screen, player } = state;
+  if (screen === "pass") update({ screen: "reveal", seen: false });
+  else if (screen === "reveal") {
+    if (player + 1 < state.players) update({ screen: "pass", player: player + 1, seen: false });
+    else update({ screen: "done", last: roundHistory() });
+  } else if (screen === "meeting") startVote();
+  else if (["questions", "pick", "code", "again", "vote", "winner"].includes(screen)) backToGame();
+  else if (screen === "timeup") pickWinner(true);
+  else if (screen === "drumroll") showResults();
+  else if (screen === "done") {
+    if (state.minutes && !state.roundEnds) startRound();
+    else endGame();
+  } else newRound();
+});
+
+$("restart").addEventListener("click", () => {
+  if (confirm("Start over? This round's roles will be thrown away.")) update({ screen: "start", deal: [] });
+});
+
+$("meet").addEventListener("click", startMeeting);
+$("end").addEventListener("click", endGame);
+$("killers-won").addEventListener("click", () => pickWinner(true));
+$("others-won").addEventListener("click", () => pickWinner(false));
+$("more").addEventListener("click", () => update({ meetingEnds: state.meetingEnds + 30000 }));
+$("again").addEventListener("click", () => update({ screen: "pick" }));
+$("ask").addEventListener("click", () => update({ screen: "questions" }));
+$("change").addEventListener("click", () => {
+  if (state.screen === "results" || confirm("Change the setup? Everyone's roles and codes will be cleared.")) update({ screen: "start", deal: [] });
+});
+
+$("players-less").addEventListener("click", () => setPlayers(state.players - 1));
+$("players-more").addEventListener("click", () => setPlayers(state.players + 1));
+$("minutes-less").addEventListener("click", () => setMinutes(state.minutes - 1));
+$("minutes-more").addEventListener("click", () => setMinutes(state.minutes + 1));
+$("killers-less").addEventListener("click", () => setKillers(state.killers - 1));
+$("killers-more").addEventListener("click", () => setKillers(state.killers + 1));
+for (const [id, set] of [["players", setPlayers], ["killers", setKillers], ["minutes", setMinutes]]) {
+  $(id).addEventListener("focus", e => e.target.select());
+  $(id).addEventListener("change", e => set(parseInt(e.target.value, 10)));
+  $(id).addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+}
+
+const roleButtons = ROLES.map((role, i) => {
+  const b = document.createElement("button");
+  b.textContent = role.required ? `${role.icon} ${role.name} (always)` : `${role.icon} ${role.name}`;
+  b.disabled = !!role.required;
+  b.addEventListener("click", () => update({ roles: state.roles.map((on, j) => j === i ? !on : on) }));
+  $("roles").append(b);
+  return b;
+});
+
+const card = $("card");
+card.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  try { card.setPointerCapture(e.pointerId); } catch {}
+  showRole();
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) card.addEventListener(type, hideRole);
+card.addEventListener("keydown", e => {
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!e.repeat) showRole(); }
+});
+card.addEventListener("keyup", hideRole);
+document.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("visibilitychange", () => {
+  hideRole();
+  if (document.hidden && state.screen === "again") update({ screen: "done" });
+  syncAwake();
+});
+window.addEventListener("pagehide", hideRole);
+
+render();
+</script>
+</body>
+</html>
